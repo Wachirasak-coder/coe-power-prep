@@ -19,13 +19,11 @@ export default function Sources() {
             <li key={f} className="flex items-start justify-between gap-4 py-2.5 text-[0.95rem]"><span className="text-ink dark:text-white/90">{f}</span><span className="shrink-0 font-semibold text-navy dark:text-cyan">{n} ข้อ</span></li>
           ))}
         </ul>
-        <p className="mt-3 text-sm text-ink/65 dark:text-white/60">ข้อสอบปรนัยหมวด “อาคารและระบบความปลอดภัยอัคคีภัย” และบางข้อในหมวดจรรยาบรรณ มาจากแนวข้อสอบผู้ตรวจสอบอาคาร ใช้เป็นคลังเสริมความรู้ และใช้เฉลยตามที่ขีดเส้นใต้หรือระบุในเอกสารต้นฉบับ</p>
       </Card>
       <Card className="border-alert/30">
         <CardTitle className="flex items-center gap-2 text-alert dark:text-[#ff8a8f]"><AlertTriangle className="size-5" />ควรตรวจสอบประกาศสภาวิศวกรล่าสุด</CardTitle>
         <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-ink dark:text-white/90">{bank.check_further.map((c) => <li key={c}>{c}</li>)}
           <li>นิยามลักษณะงานและขอบเขตงานในเอกสารคำแนะนำฯ ของคุณลือชัย ทองนิล อ้างกฎกระทรวง พ.ศ. 2550 และข้อบังคับ พ.ศ. 2551 ซึ่งมีฉบับใหม่ (กฎกระทรวง พ.ศ. 2565 / ข้อบังคับ พ.ศ. 2566) แล้ว</li>
-          <li>แนวข้อสอบผู้ตรวจสอบอาคารอ้างกฎหมายอาคารบางฉบับที่อาจแก้ไขแล้ว ข้อที่อ้าง พ.ศ./กฎกระทรวง มีป้ายเตือนกำกับ</li>
         </ul>
       </Card>
     </div>
