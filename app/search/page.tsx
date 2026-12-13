@@ -4,7 +4,7 @@ import { Search as SearchIcon } from "lucide-react";
 import { PageHeader, LevelPicker, CategoryChips, Loading, DifficultyPicker, Empty } from "@/components/common";
 import { QuestionItem } from "@/components/question-list";
 import { Button } from "@/components/ui/button";
-import { useBank, matchLevel } from "@/lib/data";
+import { useBank, matchLevel, groupQuestions } from "@/lib/data";
 import type { Level, QType } from "@/lib/types";
 import { TYPE_LABEL } from "@/lib/types";
 
@@ -17,16 +17,16 @@ export default function Search() {
   const [diff, setDiff] = useState(0);
   const [limit, setLimit] = useState(30);
   useEffect(() => setLimit(30), [term, level, cat, type, diff]);
+  const groups = useMemo(() => (bank ? groupQuestions(bank.questions) : []), [bank]);
   const res = useMemo(() => {
-    if (!bank) return [];
     const t = term.trim().toLowerCase();
-    return bank.questions.filter((q) => matchLevel(q, level) && (cat === "all" || q.category === cat) && (type === "all" || q.type === type) && (!diff || q.difficulty === diff) &&
-      (!t || [q.question, q.model_answer, q.explanation, q.source, ...(q.choices || []), ...(q.tags || [])].join(" ").toLowerCase().includes(t)));
-  }, [bank, term, level, cat, type, diff]);
+    return groups.filter((g) => { const q = g.main; return matchLevel(q, level) && (cat === "all" || q.category === cat) && (type === "all" || g.types.includes(type)) && (!diff || q.difficulty === diff) &&
+      (!t || g.items.flatMap((x) => [x.question, x.model_answer, x.explanation, x.source, ...(x.choices || []), ...(x.tags || [])]).join(" ").toLowerCase().includes(t)); });
+  }, [groups, term, level, cat, type, diff]);
   if (!bank) return <Loading />;
   return (
     <div>
-      <PageHeader eyebrow="ค้นหา" title="ค้นหาคำถาม" desc={`ค้นจากคำถาม แนวคำตอบ และแหล่งที่มา ทั้งหมด ${bank.questions.length} ข้อ`}>
+      <PageHeader eyebrow="ค้นหา" title="ค้นหาคำถาม" desc={`ค้นจากคำถาม แนวคำตอบ และแหล่งที่มา ทั้งหมด ${groups.length} ข้อ`}>
         <LevelPicker value={level} onChange={setLevel} includeAll />
       </PageHeader>
       <div className="space-y-4">
@@ -43,7 +43,7 @@ export default function Search() {
         </div>
         <p className="text-sm text-ink/65 dark:text-white/65" aria-live="polite">พบ {res.length} ข้อ</p>
         {!res.length ? <Empty text="ไม่พบคำถามที่ตรงกับคำค้นหา" /> : (
-          <ul className="space-y-3">{res.slice(0, limit).map((q) => <QuestionItem key={q.id} q={q} cats={bank.categories} />)}</ul>
+          <ul className="space-y-3">{res.slice(0, limit).map((g) => <QuestionItem key={g.key} q={g.main} types={g.types} cats={bank.categories} />)}</ul>
         )}
         {res.length > limit && <div className="text-center"><Button variant="outline" onClick={() => setLimit((l) => l + 30)}>แสดงเพิ่ม ({res.length - limit} ข้อ)</Button></div>}
       </div>

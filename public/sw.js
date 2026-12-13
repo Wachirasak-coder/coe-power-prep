@@ -1,5 +1,5 @@
-const V = "cpp-v1";
-const CORE = ["/", "/practice/", "/quiz/", "/flashcards/", "/interview/", "/dashboard/", "/search/", "/bookmarks/", "/data/questions.json", "/img/hero.webp", "/img/hero-sm.webp"];
+const V = "cpp-v2";
+const CORE = ["/", "/practice/", "/quiz/", "/flashcards/", "/interview/", "/dashboard/", "/search/", "/bookmarks/", "/my-work/", "/data/questions.json", "/img/hero.webp", "/img/hero-sm.webp"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", (e) => {

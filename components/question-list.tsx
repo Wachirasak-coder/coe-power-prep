@@ -2,20 +2,20 @@
 import { useState } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import type { Category, Question } from "@/lib/types";
+import type { Category, Question, QType } from "@/lib/types";
 import { TYPE_LABEL } from "@/lib/types";
 import { QMeta, BookmarkBtn, FlagNote, SourceNote } from "./common";
 import { Badge } from "./ui/badge";
 import { cn, THAI_CHOICES } from "@/lib/utils";
 
-export function QuestionItem({ q, cats }: { q: Question; cats: Category[] }) {
+export function QuestionItem({ q, cats, types }: { q: Question; cats: Category[]; types?: QType[] }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="glass overflow-hidden p-0">
       <div className="flex items-start gap-3 p-4 md:p-5">
         <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex flex-1 items-start gap-3 rounded-2xl text-left focus-ring">
           <div className="flex-1 space-y-2">
-            <div className="flex flex-wrap gap-1.5"><Badge variant="outline">{TYPE_LABEL[q.type]}</Badge><QMeta q={q} cats={cats} /></div>
+            <div className="flex flex-wrap gap-1.5">{(types ?? [q.type]).map((t) => <Badge key={t} variant="outline">{TYPE_LABEL[t]}</Badge>)}<QMeta q={q} cats={cats} /></div>
             <p className="font-semibold leading-relaxed text-navy dark:text-white">{q.question}</p>
           </div>
           <ChevronDown className={cn("mt-1 size-5 shrink-0 text-navy transition dark:text-white", open && "rotate-180")} aria-hidden />

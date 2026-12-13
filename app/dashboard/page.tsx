@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { Radar } from "@/components/radar";
 import { useBank } from "@/lib/data";
-import { useStore, streakDays } from "@/lib/store";
+import { useStore, streakDays, attemptScore, reviewIds } from "@/lib/store";
 import { useSession } from "@/lib/auth";
 import { supabaseEnabled } from "@/lib/supabase";
 import { dayKey } from "@/lib/utils";
@@ -20,18 +20,19 @@ export default function Dashboard() {
   const stats = useMemo(() => {
     if (!bank) return null;
     const qmap = new Map(bank.questions.map((q) => [q.id, q]));
-    const byCat: Record<string, { ok: number; n: number }> = {};
+    const byCat: Record<string, { sum: number; n: number }> = {};
     const wrong: Record<string, number> = {};
     attempts.forEach((a) => {
       const cat = qmap.get(a.qid)?.category || a.cat; if (!cat) return;
-      byCat[cat] ??= { ok: 0, n: 0 }; byCat[cat].n++; if (a.correct) byCat[cat].ok++; else wrong[a.qid] = (wrong[a.qid] || 0) + 1;
+      byCat[cat] ??= { sum: 0, n: 0 }; byCat[cat].n++; byCat[cat].sum += attemptScore(a); if (!a.correct) wrong[a.qid] = (wrong[a.qid] || 0) + 1;
     });
-    const radar = bank.categories.filter((c) => byCat[c.id]).map((c) => ({ label: c.name, value: (byCat[c.id].ok / byCat[c.id].n) * 100 }));
+    const radar = bank.categories.filter((c) => byCat[c.id]).map((c) => ({ label: c.name, value: byCat[c.id].sum / byCat[c.id].n }));
     const ok = attempts.filter((a) => a.correct).length;
     const days = Array.from({ length: 14 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (13 - k)); const key = dayKey(d); return { key, n: attempts.filter((a) => dayKey(new Date(a.ts)) === key).length }; });
     const top = Object.entries(wrong).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => ({ q: qmap.get(id), n })).filter((x) => x.q);
     const uniq = new Set(attempts.map((a) => a.qid)).size;
-    return { radar, acc: attempts.length ? (ok / attempts.length) * 100 : 0, days, top, uniq, quiz: attempts.filter((a) => a.mode === "quiz").length, interview: attempts.filter((a) => a.mode === "interview").length };
+    const review = reviewIds(attempts).length;
+    return { review, radar, acc: attempts.length ? (ok / attempts.length) * 100 : 0, days, top, uniq, quiz: attempts.filter((a) => a.mode === "quiz").length, interview: attempts.filter((a) => a.mode === "interview").length };
   }, [bank, attempts]);
   if (!bank || !stats) return <Loading />;
   const streak = streakDays(attempts);
@@ -68,9 +69,11 @@ export default function Dashboard() {
               <CardTitle>ความแม่นยำรวม</CardTitle>
               <div className="my-4"><ProgressRing value={stats.acc} size={170} /></div>
               <p className="text-sm text-ink/65 dark:text-white/65">Quiz {stats.quiz} ข้อ · สัมภาษณ์ {stats.interview} ข้อ</p>
+              {stats.review > 0 && <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/interview/">ชุดทบทวน {stats.review} ข้อ</Link></Button>}
             </Card>
             <Card className="flex flex-col items-center">
               <CardTitle className="self-start">คะแนนรายหมวด</CardTitle>
+              <p className="self-start text-sm text-ink/60 dark:text-white/60">สัมภาษณ์ใช้คะแนนจาก Checklist · Quiz และ Flashcard นับถูก/ผิด</p>
               <Radar data={stats.radar} />
             </Card>
           </div>

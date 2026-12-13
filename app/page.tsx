@@ -1,24 +1,25 @@
 "use client";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Layers, ListChecks, Mic, Sparkles, LayoutDashboard, ShieldCheck, Smartphone, FileSearch } from "lucide-react";
+import { ArrowRight, Layers, ListChecks, Mic, Sparkles, LayoutDashboard, ShieldCheck, Smartphone, FileSearch, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardDesc, CardTitle } from "@/components/ui/card";
 import { CatIcon } from "@/components/icons";
-import { useBank } from "@/lib/data";
+import { useBank, groupQuestions } from "@/lib/data";
 import { useStore, streakDays } from "@/lib/store";
 
 const MODES = [
   { href: "/flashcards/", icon: Layers, title: "Flashcard", desc: "พลิกการ์ดทวนแนวคำตอบ จำประเด็นสำคัญได้ไว", tone: "from-cyan/25 to-transparent" },
   { href: "/quiz/", icon: ListChecks, title: "Quiz จับเวลา", desc: "ข้อสอบปรนัยพร้อมเฉลยและคำอธิบายทุกข้อ", tone: "from-navy/20 to-transparent" },
-  { href: "/interview/", icon: Mic, title: "Mock Interview", desc: "สุ่มคำถามเหมือนกรรมการถาม พิมพ์หรืออัดเสียงตอบ", tone: "from-cyan/25 to-transparent" },
+  { href: "/interview/", icon: Mic, title: "Mock Interview", desc: "รอบละ 10 ข้อ เรียงแบบที่กรรมการถาม ดึงคำถามจากผลงานของคุณ", tone: "from-cyan/25 to-transparent" },
 ];
 
 export default function Home() {
   const bank = useBank();
   const { attempts } = useStore();
-  const n = bank?.questions.length ?? 0;
-  const count = (lv: string) => bank?.questions.filter((q) => q.level === lv || q.level === "both").length ?? 0;
+  const groups = bank ? groupQuestions(bank.questions) : [];
+  const n = groups.length;
+  const count = (lv: string) => groups.filter((g) => g.main.level === lv || g.main.level === "both").length;
   const fade = { initial: { opacity: 0, y: 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true }, transition: { duration: 0.5 } };
   return (
     <div className="space-y-14 md:space-y-20">
@@ -83,7 +84,7 @@ export default function Home() {
         </motion.div>
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           {(bank?.categories ?? []).map((c, i) => {
-            const k = bank!.questions.filter((q) => q.category === c.id).length;
+            const k = groups.filter((g) => g.main.category === c.id).length;
             if (!k) return null;
             return (
               <motion.div key={c.id} {...fade} transition={{ duration: 0.4, delay: (i % 4) * 0.05 }}>
@@ -120,7 +121,10 @@ export default function Home() {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-cyan/15 via-transparent to-navy/10" />
         <h2 className="relative text-2xl font-bold text-navy md:text-3xl dark:text-white">วันละ 10 ข้อ ก็พร้อมขึ้นทุกวัน ⚡</h2>
         <p className="relative mx-auto mt-2 max-w-xl text-ink/70 dark:text-white/70">เริ่มจากผลงานของตัวเอง แล้วต่อด้วยกรอบความสามารถ 13 ข้อ ที่กรรมการใช้พิจารณา</p>
-        <Button asChild size="lg" className="relative mt-6"><Link href="/practice/">เริ่มฝึกเลย <ArrowRight /></Link></Button>
+        <div className="relative mt-6 flex flex-wrap justify-center gap-3">
+          <Button asChild size="lg"><Link href="/my-work/"><Briefcase />กรอกผลงานของฉัน</Link></Button>
+          <Button asChild size="lg" variant="outline"><Link href="/practice/">เริ่มฝึกเลย <ArrowRight /></Link></Button>
+        </div>
       </motion.section>
     </div>
   );

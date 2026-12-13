@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
 import { CatIcon } from "./icons";
 import { toggleBookmark, useStore, setLevel } from "@/lib/store";
+import { ReportBtn, ReviewedBadge } from "./report";
 
 export function PageHeader({ eyebrow, title, desc, children }: { eyebrow?: string; title: string; desc?: string; children?: React.ReactNode }) {
   return (
@@ -78,9 +79,12 @@ export function FlagNote({ q }: { q: Question }) {
 
 export function SourceNote({ q }: { q: Question }) {
   return (
-    <p className="flex items-start gap-2 text-xs leading-relaxed text-ink/60 dark:text-white/55">
-      <FileSearch className="mt-0.5 size-3.5 shrink-0" aria-hidden /> <span><span className="font-semibold">แหล่งที่มา:</span> {q.source}</span>
-    </p>
+    <div className="space-y-1">
+      <p className="flex items-start gap-2 text-xs leading-relaxed text-ink/60 dark:text-white/55">
+        <FileSearch className="mt-0.5 size-3.5 shrink-0" aria-hidden /> <span><span className="font-semibold">แหล่งที่มา:</span> {q.source}</span>
+      </p>
+      <ReportBtn q={q} />
+    </div>
   );
 }
 
@@ -91,6 +95,7 @@ export function QMeta({ q, cats }: { q: Question; cats: Category[] }) {
       <Badge variant="navy">{LEVEL_LABEL[q.level]}</Badge>
       {c && <Badge variant="cyan"><CatIcon name={c.icon} />{c.name}</Badge>}
       <Badge variant="outline">{DIFF_LABEL[q.difficulty] || "ปานกลาง"}</Badge>
+      <ReviewedBadge q={q} />
     </div>
   );
 }

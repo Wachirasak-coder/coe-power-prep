@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
-import type { Attempt, Level } from "./types";
+import type { Attempt, Level, MyWork } from "./types";
 import { getSupabase } from "./supabase";
 import { dayKey } from "./utils";
 
-const K = { attempts: "cpp:attempts", bookmarks: "cpp:bookmarks", level: "cpp:level", theme: "cpp:theme" };
+const K = { attempts: "cpp:attempts", bookmarks: "cpp:bookmarks", level: "cpp:level", theme: "cpp:theme", myWork: "cpp:mywork" };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
@@ -15,10 +15,10 @@ function read<T>(k: string, d: T): T {
 }
 function write(k: string, v: unknown) { localStorage.setItem(k, JSON.stringify(v)); snap = null; emit(); }
 
-let snap: { attempts: Attempt[]; bookmarks: string[]; level: Level } | null = null;
-const empty = { attempts: [] as Attempt[], bookmarks: [] as string[], level: "saman" as Level };
+let snap: { attempts: Attempt[]; bookmarks: string[]; level: Level; myWork: MyWork[] } | null = null;
+const empty = { attempts: [] as Attempt[], bookmarks: [] as string[], level: "saman" as Level, myWork: [] as MyWork[] };
 function getSnap() {
-  if (!snap) snap = { attempts: read<Attempt[]>(K.attempts, []), bookmarks: read<string[]>(K.bookmarks, []), level: read<Level>(K.level, "saman") };
+  if (!snap) snap = { attempts: read<Attempt[]>(K.attempts, []), bookmarks: read<string[]>(K.bookmarks, []), level: read<Level>(K.level, "saman"), myWork: read<MyWork[]>(K.myWork, []) };
   return snap;
 }
 
@@ -34,8 +34,9 @@ export async function recordAttempts(list: Attempt[]) {
   const all = [...getSnap().attempts, ...list].slice(-3000);
   write(K.attempts, all);
   const uid = await currentUserId();
-  if (uid) {
-    await getSupabase()!.from("attempts").insert(list.map((a) => ({ user_id: uid, question_id: a.qid, mode: a.mode, correct: a.correct, score: a.score ?? null, created_at: new Date(a.ts).toISOString() })));
+  const cloud = list.filter((a) => !a.qid.startsWith("mywork-")); // generated from "ผลงานของฉัน", not in the database
+  if (uid && cloud.length) {
+    await getSupabase()!.from("attempts").insert(cloud.map((a) => ({ user_id: uid, question_id: a.qid, mode: a.mode, correct: a.correct, score: a.score ?? null, created_at: new Date(a.ts).toISOString() })));
   }
 }
 
@@ -52,6 +53,21 @@ export async function toggleBookmark(qid: string) {
 }
 
 export function setLevel(l: Level) { write(K.level, l); }
+
+/** "ผลงานของฉัน" stays on this device only. */
+export function saveMyWork(list: MyWork[]) { write(K.myWork, list.slice(0, 5)); }
+
+export const PASS_SCORE = 60;
+
+/** Score 0–100 for one attempt: interview uses the ticked checklist share, other modes are right/wrong. */
+export const attemptScore = (a: Attempt) => (typeof a.score === "number" ? a.score : a.correct ? 100 : 0);
+
+/** Interview questions whose latest self-score is below the pass mark. */
+export function reviewIds(attempts: Attempt[]) {
+  const last = new Map<string, Attempt>();
+  for (const a of attempts) if (a.mode === "interview") last.set(a.qid, a);
+  return Array.from(last.values()).filter((a) => attemptScore(a) < PASS_SCORE).map((a) => a.qid);
+}
 
 export async function syncFromCloud() {
   const sb = getSupabase(); const uid = await currentUserId();

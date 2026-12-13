@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Papa from "papaparse";
-import { Plus, Upload, Pencil, Trash2, Save, X, ShieldAlert, Download } from "lucide-react";
+import { Plus, Upload, Pencil, Trash2, Save, X, ShieldAlert, Download, Flag, Check } from "lucide-react";
 import { PageHeader, Loading } from "@/components/common";
 import { Card, CardDesc, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,12 @@ export default function Admin() {
   const [edit, setEdit] = useState<Question | null>(null);
   const [term, setTerm] = useState("");
   const [msg, setMsg] = useState("");
+  const [reports, setReports] = useState<{ id: number; question_id: string; message: string; created_at: string }[]>([]);
   useEffect(() => { if (bank) setList(bank.questions); }, [bank]);
+  useEffect(() => {
+    const c = getSupabase(); if (!isAdmin || !c) return;
+    c.from("question_reports").select("id,question_id,message,created_at").eq("status", "open").order("created_at", { ascending: false }).limit(100).then(({ data }) => setReports(data ?? []));
+  }, [isAdmin]);
   const shown = useMemo(() => list.filter((q) => !term || (q.question + q.source).toLowerCase().includes(term.toLowerCase())).slice(0, 80), [list, term]);
   const sb = getSupabase();
   if (!ready || !bank) return <Loading />;
@@ -39,8 +44,15 @@ export default function Admin() {
   const reload = async () => { const b = await refreshBank(); setList(b.questions); };
   const save = async () => {
     if (!edit) return;
-    const { error } = await sb.from("questions").upsert(toRow(edit));
-    setMsg(error ? `บันทึกไม่สำเร็จ: ${error.message}` : "บันทึกแล้ว"); if (!error) { setEdit(null); reload(); }
+    const row = toRow(edit);
+    const { error } = await sb.from("questions").upsert(row);
+    let rev = null;
+    if (!error) rev = (edit.reviewed ? await sb.from("question_reviews").upsert({ question_id: row.id }, { onConflict: "question_id", ignoreDuplicates: true }) : await sb.from("question_reviews").delete().eq("question_id", row.id)).error;
+    setMsg(error ? `บันทึกไม่สำเร็จ: ${error.message}` : rev ? `บันทึกคำถามแล้ว แต่บันทึกป้ายตรวจแล้วไม่สำเร็จ: ${rev.message}` : "บันทึกแล้ว"); if (!error) { setEdit(null); reload(); }
+  };
+  const closeReport = async (id: number) => {
+    const { error } = await sb.from("question_reports").update({ status: "done" }).eq("id", id);
+    if (error) setMsg(`ปิดเรื่องไม่สำเร็จ: ${error.message}`); else setReports((r) => r.filter((x) => x.id !== id));
   };
   const del = async (id: string) => {
     if (!confirm("ลบคำถามนี้ถาวร?")) return;
@@ -75,6 +87,24 @@ export default function Admin() {
         </div>
       </PageHeader>
       {msg && <p className="rounded-2xl bg-cyan-soft px-4 py-2 text-navy dark:bg-cyan/15 dark:text-white" role="status">{msg}</p>}
+      {reports.length > 0 && (
+        <Card className="space-y-3">
+          <CardTitle className="flex items-center gap-2"><Flag className="size-5 text-alert" />แจ้งแก้ไขที่ยังไม่ปิด ({reports.length})</CardTitle>
+          <ul className="divide-y divide-navy/10 dark:divide-white/10">
+            {reports.map((r) => { const q = list.find((x) => x.id === r.question_id); return (
+              <li key={r.id} className="flex items-start gap-3 py-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-semibold text-navy dark:text-white">{q?.question ?? `ไม่พบคำถาม (${r.question_id})`}</p>
+                  <p className="whitespace-pre-line text-sm text-ink/80 dark:text-white/80">{r.message}</p>
+                  <p className="text-xs text-ink/50 dark:text-white/50">{new Date(r.created_at).toLocaleString("th-TH")}</p>
+                </div>
+                {q && <Button size="icon" variant="outline" onClick={() => setEdit(q)} aria-label="แก้ไขข้อนี้"><Pencil /></Button>}
+                <Button size="icon" variant="outline" onClick={() => closeReport(r.id)} aria-label="ปิดเรื่อง"><Check /></Button>
+              </li>
+            ); })}
+          </ul>
+        </Card>
+      )}
       <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="ค้นหาคำถามหรือแหล่งที่มา" className={field + " h-12"} aria-label="ค้นหาคำถาม" />
       <ul className="space-y-2">
         {shown.map((q) => (
@@ -109,6 +139,7 @@ export default function Admin() {
               <label className="block text-sm">Checklist (บรรทัดละ 1 ข้อ)<textarea className={field} rows={3} value={(edit.checklist || []).join("\n")} onChange={(e) => setEdit({ ...edit, checklist: e.target.value.split("\n").filter(Boolean) })} /></label>
             </>)}
             <label className="block text-sm">แหล่งที่มา (จำเป็น)<input className={field} value={edit.source} onChange={(e) => setEdit({ ...edit, source: e.target.value })} /></label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.reviewed} onChange={(e) => setEdit({ ...edit, reviewed: e.target.checked })} className="size-5 accent-[#00AEEF]" />ติดป้าย “ตรวจโดยวุฒิวิศวกรแล้ว” (ตรวจแนวคำตอบข้อนี้แล้ว)</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.needs_check} onChange={(e) => setEdit({ ...edit, needs_check: e.target.checked })} className="size-5 accent-[#ED1C24]" />ติดป้าย “ควรตรวจสอบประกาศสภาวิศวกรล่าสุด”</label>
             <div className="flex justify-end gap-2 pt-2"><Button variant="outline" onClick={() => setEdit(null)}>ยกเลิก</Button><Button onClick={save} disabled={!edit.question || !edit.source}><Save />บันทึก</Button></div>
           </Card>
