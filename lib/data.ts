@@ -50,7 +50,10 @@ async function loadBank(): Promise<Bank> {
     ]);
     if (cats.error || !qs.length) throw cats.error || new Error("empty");
     const l = await local;
-    return { categories: cats.data as Bank["categories"], questions: qs.map((q) => ({ ...q, reviewed: reviewed.has(q.id) })), check_further: l.check_further, origin: "supabase" };
+    // keep the bank grouped by topic like the local file (pages come back in id order)
+    const rank = new Map((cats.data as Bank["categories"]).map((c, i) => [c.id, c.sort ?? i]));
+    const sorted = qs.map((q, i) => ({ q, i })).sort((a, b) => (rank.get(a.q.category) ?? 99) - (rank.get(b.q.category) ?? 99) || a.i - b.i).map(({ q }) => ({ ...q, reviewed: reviewed.has(q.id) }));
+    return { categories: cats.data as Bank["categories"], questions: sorted, check_further: l.check_further, origin: "supabase" };
   } catch {
     return local;
   }
